@@ -23,6 +23,7 @@
     "directories": { "output": "dist", "buildResources": "build" },
     "files": ["electron/**", "index.html", "webpod.html", "other/**", "tools/**", "assets/**", "vendor/**", "package.json"],
     "win": { "target": ["nsis", "portable"], "icon": "build/icon.ico" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false, "shortcutName": "webPod" }
+    "nsis": { "artifactName": "webPod-Setup-${version}.${ext}", "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false, "shortcutName": "webPod" },
+    "portable": { "artifactName": "webPod-Portable-${version}.${ext}" }
   }
 }
