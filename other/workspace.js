@@ -4,7 +4,6 @@
  const defaults={hideLyricTiming:false,showLyrics:true,showPlayer:true,showDashboard:true,showHeader:true};
  let prefs={...defaults};
  try{prefs={...prefs,...JSON.parse(localStorage.getItem(KEY)||'{}')};}catch(_){}
- delete prefs.hideVideoSettings;
  const byId=id=>document.getElementById(id);
  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch(_){}};
  function apply(){
@@ -27,5 +26,5 @@
   apply();
  });
  window.webPodWorkspacePrefs=()=>({...prefs});
- window.webPodApplyWorkspacePrefs=next=>{prefs={...defaults,...(next||{})};delete prefs.hideVideoSettings;save();apply();};
+ window.webPodApplyWorkspacePrefs=next=>{prefs={...defaults,...(next||{})};save();apply();};
 })();
