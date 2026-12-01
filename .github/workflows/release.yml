@@ -19,12 +19,17 @@ jobs:
         with:
           node-version: 20
 
-      # Every run gets its own version, e.g. 1.1.42, so each release has a unique tag
+      # Split the two-digit run number into the minor and patch version, e.g. run 45 becomes 1.4.5.
       - name: Set version
         shell: bash
         run: |
-          VERSION="1.1.${{ github.run_number }}"
-          npm pkg set version=$VERSION
+          RUN_NUMBER="${GITHUB_RUN_NUMBER}"
+          if (( RUN_NUMBER > 99 )); then
+            echo "Run number exceeds the two-digit version range (00-99). Update the version scheme before creating more releases."
+            exit 1
+          fi
+          VERSION="1.$((RUN_NUMBER / 10)).$((RUN_NUMBER % 10))"
+          npm pkg set version="$VERSION"
           echo "VERSION=$VERSION" >> $GITHUB_ENV
 
       - name: Install dependencies
