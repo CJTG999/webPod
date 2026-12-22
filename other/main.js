@@ -1107,7 +1107,7 @@ function updatePreviewCaption(activeIdx, t) {
     // Word-synced lines reveal letter by letter using the same timing ratio as normal mode
     let key = String(activeIdx), charCount = -1;
     if (line && line.words && line.words.length && typeof t === 'number') {
-        charCount = previewCharsVisible(line.words, t);
+        charCount = previewSyllableCharsVisible(line.words, t);
         key += ':' + charCount;
     }
 
@@ -1233,22 +1233,49 @@ function lyricRafWanted() {
 }
 let previewCaptionKey = null, previewCaptionText = '';
 
-// number of words whose start time has been reached
-// Total characters to show across the line based on each word's start/end timing
-function previewCharsVisible(words, t) {
+// Preview reveal uses syllable-sized chunks for Lyricsfile word-synced lyrics,
+// while list view keeps its normal continuous word-fill behaviour.
+function previewSyllableChunks(text) {
+    const chars = Array.from(text);
+    if (chars.length <= 3) return [chars.length];
+
+    // Approximate syllable boundaries without a dictionary: find vowel groups,
+    // then include surrounding consonants so each reveal step feels like a chunk.
+    const vowel = /[aeiouy]/i;
+    const nuclei = [];
+    for (let i = 0; i < chars.length; i++) {
+        if (vowel.test(chars[i]) && (i === 0 || !vowel.test(chars[i - 1]))) nuclei.push(i);
+    }
+    if (nuclei.length <= 1) return [chars.length];
+
+    const boundaries = [];
+    nuclei.slice(1).forEach((nucleus, i) => {
+        const previousNucleus = nuclei[i];
+        let boundary = Math.floor((previousNucleus + nucleus) / 2);
+        // Avoid revealing a tiny one-character fragment as a separate chunk.
+        boundary = Math.max(boundary, boundaries.length ? boundaries[boundaries.length - 1] + 2 : 3);
+        if (boundary < chars.length - 1) boundaries.push(boundary);
+    });
+    boundaries.push(chars.length);
+    return boundaries;
+}
+
+function previewSyllableCharsVisible(words, t) {
     let chars = 0;
     for (let i = 0; i < words.length; i++) {
         const w = words[i];
-        const len = w.text.length;
+        const text = w.text;
+        const len = text.length;
         if (t <= w.time) {
-            // Keep at least the first character visible once the line is active
-            if (i === 0 && len > 0) chars += 1;
+            if (i === 0 && len > 0) chars += Math.min(3, len);
             break;
         } else if (t >= w.end) {
             chars += len;
         } else {
+            const chunks = previewSyllableChunks(text);
             const p = (t - w.time) / Math.max(0.001, w.end - w.time);
-            chars += Math.max(1, Math.ceil(p * len));
+            const visibleChunks = Math.max(1, Math.ceil(p * chunks.length));
+            chars += chunks[Math.min(visibleChunks - 1, chunks.length - 1)];
             break;
         }
     }
