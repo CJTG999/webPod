@@ -1033,7 +1033,7 @@ function updatePreviewCaption(activeIdx, t) {
     const mobEl = document.getElementById('mobileFnfPreviewText');
     const line = (activeIdx >= 0) ? state.currentLyrics[activeIdx] : null;
 
-    // Word-synced lines reveal letter by letter using the same timing ratio as normal mode
+    // Word-synced lines reveal syllable by syllable using their original word timings
     let key = String(activeIdx), charCount = -1;
     if (line && line.words && line.words.length && typeof t === 'number') {
         charCount = previewCharsVisible(line.words, t);
@@ -1174,6 +1174,11 @@ function getSyllableEndOffsets(text) {
         : null;
 
     if (!hypher) return offsets;
+
+    // Relax the line-breaking defaults slightly so short English syllables
+    // (for example, hel-lo) can be recognized in a karaoke preview.
+    hypher.leftMin = 2;
+    hypher.rightMin = 2;
 
     // Hypher handles alphabetic chunks; keep punctuation and apostrophes in place.
     const wordRegex = /[A-Za-zÀ-ÖØ-öø-ÿ]+/g;
