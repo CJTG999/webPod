@@ -1161,22 +1161,72 @@ function lyricRafWanted() {
 }
 let previewCaptionKey = null, previewCaptionText = '';
 
-// number of words whose start time has been reached
-// Total characters to show across the line based on each word's start/end timing
+// Return the character offsets where each syllable ends. This is intentionally
+// lightweight (English-oriented) so word-synced YAML works without a dictionary
+// or an extra network request.
+function getSyllableEndOffsets(text) {
+    const value = String(text || '');
+    const offsets = [];
+    const wordRegex = /[A-Za-zÀ-ÖØ-öø-ÿ]+/g;
+    let match;
+
+    while ((match = wordRegex.exec(value))) {
+        const word = match[0];
+        const nuclei = [];
+        const vowelRegex = /[aeiouy]+/gi;
+        let vowel;
+        while ((vowel = vowelRegex.exec(word))) {
+            nuclei.push({ start: vowel.index, end: vowel.index + vowel[0].length });
+        }
+
+        // Ignore a final silent "e", except in consonant + "le" endings
+        // such as "ta-ble" and "lit-tle".
+        if (nuclei.length > 1 && /e$/i.test(word) && !/[^aeiou]le$/i.test(word)) {
+            const last = nuclei[nuclei.length - 1];
+            if (last.end === word.length) nuclei.pop();
+        }
+
+        for (let i = 0; i < nuclei.length - 1; i++) {
+            const current = nuclei[i];
+            const next = nuclei[i + 1];
+            const consonantsBetween = next.start - current.end;
+            // Keep a single intervocalic consonant with the next syllable;
+            // split longer clusters roughly in half ("let-ter", "win-dow").
+            const splitAfter = current.end + Math.floor(consonantsBetween / 2);
+            const offset = match.index + splitAfter;
+            if (offset > 0 && offset < value.length && offsets[offsets.length - 1] !== offset) {
+                offsets.push(offset);
+            }
+        }
+    }
+
+    return offsets;
+}
+
+// Reveal each timed word in syllable-sized steps instead of exposing a
+// continuously increasing character count.
 function previewCharsVisible(words, t) {
     let chars = 0;
     for (let i = 0; i < words.length; i++) {
         const w = words[i];
         const len = w.text.length;
+        const syllableEnds = getSyllableEndOffsets(w.text);
+        const syllableCount = syllableEnds.length + 1;
+
         if (t <= w.time) {
-            // Keep at least the first character visible once the line is active
-            if (i === 0 && len > 0) chars += 1;
+            // Keep the first syllable visible once the line becomes active.
+            if (i === 0 && len > 0) {
+                chars += syllableEnds.length ? syllableEnds[0] : len;
+            }
             break;
         } else if (t >= w.end) {
             chars += len;
         } else {
             const p = (t - w.time) / Math.max(0.001, w.end - w.time);
-            chars += Math.max(1, Math.ceil(p * len));
+            const visibleSyllables = Math.max(1, Math.ceil(p * syllableCount));
+            chars += visibleSyllables >= syllableCount
+                ? len
+                : syllableEnds[visibleSyllables - 1];
             break;
         }
     }
