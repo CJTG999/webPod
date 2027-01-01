@@ -1164,47 +1164,41 @@ let previewCaptionKey = null, previewCaptionText = '';
 // Return the character offsets where each syllable ends. This is intentionally
 // lightweight (English-oriented) so word-synced YAML works without a dictionary
 // or an extra network request.
+// Use Hypher's TeX-derived English hyphenation patterns for syllable boundaries.
+// The engine and en-US patterns are loaded locally by webpod.html.
 function getSyllableEndOffsets(text) {
     const value = String(text || '');
     const offsets = [];
+    const hypher = window.Hypher && window.Hypher.languages
+        ? window.Hypher.languages['en-us']
+        : null;
+
+    if (!hypher) return offsets;
+
+    // Hypher handles alphabetic chunks; keep punctuation and apostrophes in place.
     const wordRegex = /[A-Za-zÀ-ÖØ-öø-ÿ]+/g;
     let match;
-
     while ((match = wordRegex.exec(value))) {
-        const word = match[0];
-        const nuclei = [];
-        const vowelRegex = /[aeiouy]+/gi;
-        let vowel;
-        while ((vowel = vowelRegex.exec(word))) {
-            nuclei.push({ start: vowel.index, end: vowel.index + vowel[0].length });
+        let pieces;
+        try {
+            pieces = hypher.hyphenate(match[0]);
+        } catch (_) {
+            pieces = [match[0]];
         }
 
-        // Ignore a final silent "e", except in consonant + "le" endings
-        // such as "ta-ble" and "lit-tle".
-        if (nuclei.length > 1 && /e$/i.test(word) && !/[^aeiou]le$/i.test(word)) {
-            const last = nuclei[nuclei.length - 1];
-            if (last.end === word.length) nuclei.pop();
-        }
-
-        for (let i = 0; i < nuclei.length - 1; i++) {
-            const current = nuclei[i];
-            const next = nuclei[i + 1];
-            const consonantsBetween = next.start - current.end;
-            // Keep a single intervocalic consonant with the next syllable;
-            // split longer clusters roughly in half ("let-ter", "win-dow").
-            const splitAfter = current.end + Math.floor(consonantsBetween / 2);
-            const offset = match.index + splitAfter;
-            if (offset > 0 && offset < value.length && offsets[offsets.length - 1] !== offset) {
-                offsets.push(offset);
+        let position = match.index;
+        for (let i = 0; i < pieces.length - 1; i++) {
+            position += pieces[i].length;
+            if (position > 0 && position < value.length &&
+                offsets[offsets.length - 1] !== position) {
+                offsets.push(position);
             }
         }
     }
-
     return offsets;
 }
 
-// Reveal each timed word in syllable-sized steps instead of exposing a
-// continuously increasing character count.
+// Reveal each timed word in syllable-sized steps using dictionary-pattern boundaries.
 function previewCharsVisible(words, t) {
     let chars = 0;
     for (let i = 0; i < words.length; i++) {
@@ -1214,7 +1208,6 @@ function previewCharsVisible(words, t) {
         const syllableCount = syllableEnds.length + 1;
 
         if (t <= w.time) {
-            // Keep the first syllable visible once the line becomes active.
             if (i === 0 && len > 0) {
                 chars += syllableEnds.length ? syllableEnds[0] : len;
             }
@@ -1232,7 +1225,6 @@ function previewCharsVisible(words, t) {
     }
     return chars;
 }
-
 // Build the per-word spans for a list-view line (Apple Music style karaoke fill)
 function buildWordSpans(lineEl, lyric) {
     lineEl.classList.add('has-words');
