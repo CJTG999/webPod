@@ -24,6 +24,7 @@ const state = {
         audioVolume: 100,        // 1 - 200 (%)
         clickSound: true,
         lowLatencyLyrics: true,   // rAF-driven lyric updates for minimal lag
+        syllablePreview: true,   // reveal word-synced preview captions by syllable
         disableProfanityFilter: false, // requires passcode to enable
 
         // ---- Visualizer (see other/visualizer.js) ----
@@ -1036,7 +1037,9 @@ function updatePreviewCaption(activeIdx, t) {
     // Word-synced lines reveal syllable by syllable using their original word timings
     let key = String(activeIdx), charCount = -1;
     if (line && line.words && line.words.length && typeof t === 'number') {
-        charCount = previewCharsVisible(line.words, t);
+        charCount = state.settings.syllablePreview
+            ? previewCharsVisible(line.words, t)
+            : line.words.reduce((count, word) => count + (t >= word.time ? word.text.length : 0), 0);
         key += ':' + charCount;
     }
 
@@ -1971,7 +1974,8 @@ const SETTING_FIELDS = [
     ['showUpload', 'chkShowUpload', 'check'],
     ['showDsp', 'chkShowDsp', 'check'],
     ['clickSound', 'chkClickSound', 'check'],
-    ['lowLatencyLyrics', 'chkLowLatencyLyrics', 'check']
+    ['lowLatencyLyrics', 'chkLowLatencyLyrics', 'check'],
+    ['syllablePreview', 'chkSyllablePreview', 'check']
 ];
 // Settings that are purely visual and get a live preview while the dialog is open
 const PREVIEW_KEYS = new Set(['lcdTheme', 'visMode', 'visColor', 'visCustomColor', 'visSensitivity', 'visSmoothing',
